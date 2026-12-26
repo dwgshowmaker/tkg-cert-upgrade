@@ -1,0 +1,37 @@
+# Python environments and build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Upstream datasets, splits, checkpoints, and replay ledgers (never commit)
+data/
+raw_data/
+cache/
+checkpoints/
+vendor/
+*.pt
+*.pth
+*.audit
+*.audit.sha256
+*.dual
+*.npz
+*.raw
+*.zip
+*.tar.gz
+*.gz
+
+# OS and editor metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

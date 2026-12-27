@@ -2,7 +2,7 @@
 
 This repository implements minimum deployment certificates, online preventive checks and prefix-safe policy upgrades for temporal knowledge graphs. It includes paired block-resampling tools and self-contained verification scripts.
 
-**v1.1.0** follows the revised manuscript numbering (Figures 1–5, Tables 1–6, Sections S1–S9 and Tables S1–S11). It adds the retrospective spend-capped diagnostic in Eq. (S2), verifies the Combo-2 and Lite-All combinations, and extends the Section 6.2 reversal benchmark to guarded variance. **v1.0.0** preserves the [original snapshot `94658f1`](https://github.com/dwgshowmaker/tkg-cert-upgrade/commit/94658f1fa6670f89782cc6fab1b356c7aa9ab8cc) cited in Supplementary Section S7, reference [6].
+**v1.1.0** follows the revised manuscript numbering (Figures 1–5, Tables 1–6, Sections S1–S9 and Tables S1–S11). It adds the retrospective spend-capped diagnostic in Eq. (S2), verifies the Combo-2 and Lite-All combinations, and extends the Section 6.2 reversal benchmark to guarded variance. Supplementary Section S7 cites **v1.1.0** (commit [`f29d715a74`](https://github.com/dwgshowmaker/tkg-cert-upgrade/commit/f29d715a749ed216d66ec0e640882f4cae45eae1)) as reference [6].
 
 ## Key Highlights
 

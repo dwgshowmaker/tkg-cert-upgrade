@@ -1,7 +1,7 @@
 """Run the 48-stream synthetic score-reversal stress test and causal perturbation audits.
 
-Reproduces the synthetic cohort in Section 5.2 (Figure 4) and Supplementary Section S3
-with zero external datasets.
+Reproduces the synthetic cohort in Section 6.2 and Supplementary Section S3
+(Figure S1 and Table S11, Panel B) without external datasets.
 """
 
 from __future__ import annotations
@@ -27,31 +27,37 @@ import numpy as np
 
 
 def run_synthetic_reversal_grid() -> dict[tuple[str, str], int]:
-    """Evaluate LA-Query across all 48 two-step synthetic streams under native and reversed scores."""
+    """Evaluate LA-Query and guarded variance under native and reversed scores."""
+    policies = (*LA_WEIGHTS, "cbm_query")
     completed: Counter[tuple[str, str]] = Counter()
     total_streams = 0
     for _tag, trace, outcomes in build_synthetic_stress_streams():
         total_streams += 1
         ref = reference_releases(trace, outcomes)
         for scenario, tape in (("native", trace), ("reversed", reverse_scores(trace))):
-            for policy in LA_WEIGHTS:
-                st, _bills, audit_info = audit_certificate_causality(
+            for policy in policies:
+                st, bills, audit_info = audit_certificate_causality(
                     tape, outcomes, ref, policy=policy, cap="I", seed=17, full_cuts=True
                 )
                 assert audit_info["audit_violations"] == 0
+                for row, bill in zip(st, bills, strict=True):
+                    assert row["cost"] == len(bill) <= row["I"]
+                if policy == "cbm_query":
+                    # Variance orders the keys, but the probe still uses directional scores.
+                    assert st[0]["probe_attempt"]
                 completed[(scenario, policy)] += int(not st[-1]["aborted"])
 
     assert total_streams == 48
-    expected_native = {p: 48 for p in LA_WEIGHTS}
     expected_reversed = {
         "la_query_0": 48,
         "la_query_25": 43,
         "la_query_50": 38,
         "la_query_75": 28,
         "la_query_100": 23,
+        "cbm_query": 30,
     }
-    for policy in LA_WEIGHTS:
-        assert completed[("native", policy)] == expected_native[policy]
+    for policy in policies:
+        assert completed[("native", policy)] == 48
         assert completed[("reversed", policy)] == expected_reversed[policy]
     return dict(completed)
 
@@ -98,6 +104,11 @@ def main() -> None:
             f"  lambda={lam:4.2f} ({policy:12s}): "
             f"native={grid[('native', policy)]:2d}/48, reversed={grid[('reversed', policy)]:2d}/48"
         )
+    print(
+        f"  Guarded variance (cbm_query): native={grid[('native', 'cbm_query')]}/48, "
+        f"reversed={grid[('reversed', 'cbm_query')]}/48"
+    )
+    print("[PASS] Certificate budget and causal audits: 0 violations.")
     upgrade_runs = run_upgrade_causality_grid()
     print(f"[PASS] Upgrade unpaid-label and future-cutoff causal audits: {upgrade_runs} configurations.")
 

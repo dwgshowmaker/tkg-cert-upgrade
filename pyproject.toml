@@ -1,16 +1,19 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "tkg-cert-upgrade"
-version = "1.0.0"
+# Released 2026-12-27
+version = "1.1.0"
 description = "Minimum deployment certificates and safe policy upgrades for temporal knowledge graphs under verification limits"
 readme = "README.md"
-license = { file = "LICENSE" }
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 authors = [
-    { name = "Anonymous" },
+    # School of Future Technology, Northeastern University
+    { name = "Haoyuan Song", email = "haoyuan_song@outlook.com" },
 ]
 dependencies = [
     "numpy>=1.26,<3",

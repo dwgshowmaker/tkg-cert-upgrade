@@ -1,4 +1,4 @@
-"""Dual-ledger safe policy upgrade engine (Algorithm 1, Section 4.2, Theorems 3-4).
+"""Dual-ledger safe policy upgrades (Algorithm 1, Section 4.2, Theorem 3 and Proposition 1).
 
 Implements:
 - Exact directional score-maximizing swap solver (`solve_swaps`) with total swap
@@ -9,6 +9,7 @@ Implements:
 - Feedback allocators (`point_expected`, `previous_point`, `cbm_alloc`, `rand_alloc`).
 - Deterministic prefix-safety verification (Theorem 3(a)), shared check accounting
   (Eq. 4), and causal perturbation auditing (Supplementary Section S6).
+- Retrospective spend-capped replay (Eq. S2), Combo-2 and Lite-All (Section S9).
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from __future__ import annotations
 import itertools
 import math
 import random
+from operator import index
 from typing import Any, Callable, Iterable, Iterator, Mapping, Sequence
 
 import numpy as np
@@ -25,6 +27,11 @@ from .certificate import hash_arrays
 N0: int = 8
 CREDIT_LEVELS: tuple[int, ...] = (0, 1, 2, 4, 8)
 RESERVE_GUARDS: tuple[str, ...] = ("plain", "pair_boot", "pair_floor", "pair_surplus", "pair_all")
+
+UpgradeFrame = tuple[
+    np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, int, int, tuple[tuple[int, int], ...]
+]
+UpgradeStep = tuple[dict[str, Any], dict[str, int], np.ndarray, np.ndarray]
 
 
 def top_indices(
@@ -265,16 +272,7 @@ def choose_variant_allocation(
 
 def plan_upgrade_step(
     t: int,
-    frame: tuple[
-        np.ndarray,
-        np.ndarray,
-        np.ndarray,
-        np.ndarray,
-        np.ndarray,
-        int,
-        int,
-        tuple[tuple[int, int], ...],
-    ],
+    frame: UpgradeFrame,
     account: np.ndarray,
     pending: list[tuple[float, int, int, bool, bool]],
     schedule: tuple[Sequence[float], int],
@@ -485,19 +483,49 @@ def plan_upgrade_step(
     return np.sort(u), np.sort(v), q_arr, late, tail, debit, len(j), int(inherited_flat.sum()), diagnostics
 
 
+def spend_capped_capacity(
+    capacity: int,
+    certificate: int,
+    previous_spend: int,
+    new_certificate: int,
+    comparator_cumulative: int,
+) -> int:
+    """Return effective capacity |J_t| + s_t^eq for Eq. (S2).
+
+    The full certificate consumes physical slots. Only its previously unseen
+    keys count toward the cumulative distinct spend.
+    """
+    capacity, certificate, previous_spend, new_certificate, comparator_cumulative = map(
+        index, (capacity, certificate, previous_spend, new_certificate, comparator_cumulative)
+    )
+    if not (0 <= new_certificate <= certificate <= capacity and min(previous_spend, comparator_cumulative) >= 0):
+        raise ValueError("Expected nonnegative counts with new_certificate <= certificate <= capacity")
+    slots = min(capacity - certificate, max(0, comparator_cumulative - previous_spend - new_certificate))
+    return certificate + slots
+
+
+def play_spend_capped_stream(
+    frames: Iterable[UpgradeFrame],
+    T: int,
+    schedule: tuple[Sequence[float], int],
+    receipt: Callable[[int, int], bool],
+    comparator_cumulative: Iterable[int],
+    **options: Any,
+) -> Iterator[UpgradeStep]:
+    """Replay a frozen certificate against a comparator's cumulative distinct cost.
+
+    Supply one cumulative count per step, in order. The usual play_upgrade_stream
+    options apply. Each diagnostics dict includes original_full, new_certificate,
+    cumulative_unique_paid and comparator_cumulative. A cap below the mandatory
+    certificate spend raises ValueError before any upgrade receipt is requested.
+    """
+    return play_upgrade_stream(
+        frames, T, schedule, receipt, comparator_cumulative=iter(comparator_cumulative), **options
+    )
+
+
 def play_upgrade_stream(
-    frames: Iterable[
-        tuple[
-            np.ndarray,
-            np.ndarray,
-            np.ndarray,
-            np.ndarray,
-            np.ndarray,
-            int,
-            int,
-            tuple[tuple[int, int], ...],
-        ]
-    ],
+    frames: Iterable[UpgradeFrame],
     T: int,
     schedule: tuple[Sequence[float], int],
     receipt: Callable[[int, int], bool],
@@ -508,8 +536,15 @@ def play_upgrade_stream(
     tau: float = 0.0,
     variant: str | None = None,
     seed: int = 0,
-) -> Iterator[tuple[dict[str, Any], dict[str, int], np.ndarray, np.ndarray]]:
-    """Run Algorithm 1 over a stream of public frames, committing actions before receipts."""
+    *,
+    comparator_cumulative: Iterable[int] | None = None,
+) -> Iterator[UpgradeStep]:
+    """Run Algorithm 1 over public frames, committing actions before receipts.
+
+    Combine variant="no_reuse_nom" with policy="previous_point" for Blind
+    nomination and exit-first allocation. Supply S2 bills for Combo-2 or
+    cbm_query bills for Lite-All. Both reuse the actual bills at settlement.
+    """
     assert np.isfinite(tau) and tau >= 0.0
     assert policy in ("point_expected", "previous_point")
     assert c0 in CREDIT_LEVELS and guard in RESERVE_GUARDS
@@ -532,7 +567,12 @@ def play_upgrade_stream(
     rng = random.Random(seed)
     radius = PaidRadius() if active_variant == "c_interleave" else None
 
-    for t, frame in enumerate(frames):
+    if comparator_cumulative is None:
+        stream = ((t, frame, None) for t, frame in enumerate(frames))
+    else:
+        stream = zip(range(T), frames, map(index, comparator_cumulative), strict=True)
+    previous_limit = 0
+    for t, frame, limit in stream:
         ids, p, selected, cold, direction, B, cap, bill = frame
         history.append((ids, p, selected, cold))
         old_bill = {(a, b) for a, b in bill if a < t}
@@ -541,6 +581,19 @@ def play_upgrade_stream(
         charged.update(bill)
 
         overlap = len(old_bill & own)
+        if limit is not None:
+            assert 0 <= len(bill) <= cap <= B
+            if limit < previous_limit:
+                raise ValueError(f"Comparator cumulative spend decreased at step {t}")
+            previous_limit = limit
+            original_cap = cap
+            new_certificate = len(set(bill) - seen_union)
+            assert new_certificate == len(bill) - overlap
+            cap = spend_capped_capacity(cap, len(bill), len(seen_union), new_certificate, limit)
+            if len(seen_union) + new_certificate > limit:
+                raise ValueError(f"Comparator cap cannot cover the full certificate at step {t}")
+            frame = (ids, p, selected, cold, direction, B, cap, bill)
+
         auto: list[tuple[float, int, int, bool, bool]] = []
         waiting: list[tuple[float, int, int, bool, bool]] = []
         for rec in pending:
@@ -569,6 +622,7 @@ def play_upgrade_stream(
         if strict:
             pending = []
         info["pending_c"] = sum(int(r[4]) for r in pending)
+        # Theorem 3(a) bounds both prefix losses before any current refund.
         account -= debit
         assert int(account.min()) >= 0
 
@@ -601,6 +655,16 @@ def play_upgrade_stream(
                     label = bool(receipt(s_step, pos))
                     radius.add(float(label) - float(h_p[pos]))
         seen_union.update(week_union)
+        if limit is not None:
+            assert len(seen_union) <= limit
+            assert 0 <= cost - overlap <= cost <= cap <= original_cap <= B
+            assert account[0] >= 0 and account[1] >= 0
+            info.update(
+                original_full=original_cap,
+                new_certificate=new_certificate,
+                cumulative_unique_paid=len(seen_union),
+                comparator_cumulative=limit,
+            )
 
         if info["reserve"]:
             assert account[1] >= min(info["start_c"], info["reserve"]) - info["pair_promised"]
@@ -646,8 +710,10 @@ def overlay_trajectory(
     tau: float = 0.0,
     variant: str | None = None,
     seed: int = 0,
+    *,
+    comparator_cumulative: Iterable[int] | None = None,
 ) -> Iterator[dict[str, Any]]:
-    """Evaluate an upgrade trajectory with offline prefix-safety assertions (Theorem 3(a))."""
+    """Check realized prefix safety for ordinary or spend-capped replay (Theorem 3(a))."""
     assert len(ws) == len(menus)
     frames = ((*menus[t][:5], ws[t]["B"], len(ws[t]["i"]), tuple(b)) for t, b in enumerate(bills))
 
@@ -668,6 +734,7 @@ def overlay_trajectory(
         tau=tau,
         variant=variant,
         seed=seed,
+        comparator_cumulative=comparator_cumulative,
     )
     for row, info, out, add in trajectory:
         t = row["step"]
@@ -725,18 +792,7 @@ def overlay_trajectory(
 
 
 def audit_upgrade_causality(
-    frames: Sequence[
-        tuple[
-            np.ndarray,
-            np.ndarray,
-            np.ndarray,
-            np.ndarray,
-            np.ndarray,
-            int,
-            int,
-            tuple[tuple[int, int], ...],
-        ]
-    ],
+    frames: Sequence[UpgradeFrame],
     labels: Sequence[np.ndarray],
     schedule: tuple[Sequence[float], int],
     variant: str = "point_expected",
@@ -744,11 +800,17 @@ def audit_upgrade_causality(
     c0: int = 8,
     guard: str | None = None,
     seed: int = 0,
+    *,
+    policy: str | None = None,
+    comparator_cumulative: Sequence[int] | None = None,
 ) -> tuple[list[tuple[dict[str, Any], dict[str, int], tuple[int, ...], tuple[int, ...]]], set[tuple[int, int]]]:
     """Verify unpaid-endpoint label flip invariance and future-cutoff invariance (Appendix S6)."""
     guard_name = guard if guard is not None else ("pair_surplus" if c0 else "plain")
-    policy = "previous_point" if variant == "previous_point" else "point_expected"
+    if policy is None:
+        policy = "previous_point" if variant == "previous_point" else "point_expected"
     T = len(frames)
+    if comparator_cumulative is not None and len(comparator_cumulative) != T:
+        raise ValueError("Expected one cumulative spend limit per frame")
 
     def run_once(
         active_frames: Sequence[Any], flip: set[tuple[int, int]], cut: int
@@ -770,6 +832,9 @@ def audit_upgrade_causality(
             guard=guard_name,
             variant=variant,
             seed=seed,
+            comparator_cumulative=(
+                None if comparator_cumulative is None else itertools.islice(comparator_cumulative, cut)
+            ),
         )
         out = [(r, x, tuple(u.tolist()), tuple(v.tolist())) for r, x, u, v in itertools.islice(gen, cut)]
         return out, paid_keys

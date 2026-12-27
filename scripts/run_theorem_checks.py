@@ -1,4 +1,4 @@
-"""Run finite-instance and exact synthetic verification checks for Theorems 1-4 and Propositions S1-S2.
+"""Run finite-instance and exact synthetic verification checks for Theorems 1–3, Proposition 1, and Propositions S1–S2.
 
 No external datasets, model checkpoints, or replay ledgers are required.
 """
@@ -512,9 +512,9 @@ def verify_theorem3_and_prop_s1() -> dict[str, int]:
     }
 
 
-def verify_theorem4_and_prop_s2() -> dict[str, int]:
-    """Verify Theorem 4(a)-(d) and Proposition S2 Bernstein tail & overestimation counterexample."""
-    # 4(a) Distinct cost identity: set union vs residual pool
+def verify_prop1_and_prop_s2() -> dict[str, int]:
+    """Check Proposition 1(a)–(d), Proposition S2 and its overestimation counterexample."""
+    # Proposition 1(a) Distinct cost identity: set union vs residual pool
     union_checks = 0
     old_keys = {4, 5}
     for status in product(range(3), repeat=2):
@@ -536,7 +536,7 @@ def verify_theorem4_and_prop_s2() -> dict[str, int]:
                                 assert len(actual - seen) == e_cost - len((old_keys & bill) & seen)
                                 union_checks += 1
 
-    # 4(b)-(c) Isolated singletons & fixed-set monotone slack vs revised warm-exit switch
+    # Proposition 1(b)–(c) Isolated singletons & fixed-set monotone slack vs revised warm-exit switch
     def make_frame(L=2, mask=(), p=(0.1, 0.9), S=(1, 0), cold=(1, 1), d=(0, 0), y=(0, 0), support=None):
         if support is None:
             support = tuple(sorted(mask + tuple(i for i in range(len(p)) if i not in mask)[: L - len(mask)]))
@@ -563,12 +563,12 @@ def verify_theorem4_and_prop_s2() -> dict[str, int]:
         rows = list(overlay_trajectory(ws, menus, bills, policy=policy, strict=strict, c0=c0, guard=guard))
         return rows[:-1]
 
-    # 17 isolated single-slot steps -> 0 cold swaps
+    # Proposition 1(b), Eq. (13): 17 isolated single-slot steps yield zero cold swaps
     for guard in RESERVE_GUARDS[1:]:
         r17 = run_synthetic([make_frame(1)] * 17, guard=guard)
         assert sum(r["slots"] for r in r17) == 17 and all(r["swaps"] == 0 for r in r17)
 
-    # Fixed-set monotone slack check (Eq. 13)
+    # Proposition 1(c), Eq. (14): monotone slack for a fixed set
     slack_checks = 0
     for n in range(4):
         for state in product(range(3), repeat=2 * n + 1):
@@ -584,13 +584,13 @@ def verify_theorem4_and_prop_s2() -> dict[str, int]:
                     assert g_Jp - g_J == -len((Jp - J) - E) <= 0
                     slack_checks += 1
 
-    # Revised warm-exit nomination switch (Appendix S1 proof of Theorem 4(c))
+    # Revised warm-exit nomination switch (Section S1.4, proof of Proposition 1(c))
     warm_cfg = dict(p=(0.1, 0.101, 0.2), S=(1, 1, 0), cold=(1, 0, 0), d=(0, 0, 0), y=(0, 0, 0), support=(1,))
     cheap_row, = run_synthetic([make_frame(1, (), **warm_cfg)], lam=0.2)
     costly_row, = run_synthetic([make_frame(1, (1,), **warm_cfg)], lam=0.2)
     assert cheap_row["swaps"] == 0 and costly_row["swaps"] == 1
 
-    # 4(d) Same pre-commitment structure admits gains in {-1, 0, +1}
+    # Proposition 1(d) Same pre-commitment structure admits gains in {-1, 0, +1}
     gains = {run_synthetic([make_frame(2, y=y)])[0]["gain"] for y in product((0, 1), repeat=2)}
     assert gains == {-1, 0, 1}
 
@@ -624,20 +624,21 @@ def verify_theorem4_and_prop_s2() -> dict[str, int]:
     assert len(bills_bern[0]) == 13 and st_bern[-1]["aborted"] == 1
 
     return {
-        "thm4a_union_checks": union_checks,
-        "thm4c_monotone_slack_checks": slack_checks,
+        "prop1a_union_checks": union_checks,
+        "prop1c_monotone_slack_checks": slack_checks,
         "prop_s2_bernstein_checks": bernstein_checks,
     }
 
 
 def main() -> None:
     assert __debug__, "Do not run with -O; assertions perform the verification."
+    print("Theorems 1–3, Proposition 1, and Propositions S1–S2", flush=True)
     summary: dict[str, int] = {}
     for name, fn in (
         ("Theorem 1", verify_theorem1),
         ("Theorem 2", verify_theorem2),
-        ("Theorem 3 & Prop S1", verify_theorem3_and_prop_s1),
-        ("Theorem 4 & Prop S2", verify_theorem4_and_prop_s2),
+        ("Theorem 3 & Proposition S1", verify_theorem3_and_prop_s1),
+        ("Proposition 1 & Proposition S2", verify_prop1_and_prop_s2),
     ):
         res = fn()
         summary.update(res)

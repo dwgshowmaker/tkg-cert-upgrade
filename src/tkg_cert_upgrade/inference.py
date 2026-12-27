@@ -1,4 +1,4 @@
-"""Paired block-resampling inference and multiplicity adjustments (Section 5.1, Appendix S2).
+"""Paired block-resampling inference and multiplicity adjustments (Section 6.1, Appendix S2).
 
 Implements:
 - Circular block bootstrap via prefix sums (`circular_block_bootstrap`).

@@ -4,7 +4,10 @@ title: "Minimum Deployment Certificates and Safe Policy Upgrades for Temporal Kn
 type: software
 license: MIT
 authors:
-  - name: "Anonymous"
+  - family-names: "Song"
+    given-names: "Haoyuan"
+    affiliation: "School of Future Technology, Northeastern University"
+    email: "haoyuan_song@outlook.com"
 repository-code: "https://github.com/dwgshowmaker/tkg-cert-upgrade"
-version: "1.0.0"
-date-released: "2026-12-26"
+version: "1.1.0"
+date-released: "2026-12-27"

@@ -4,7 +4,7 @@ Implements:
 - Guarded S2 (`prev_S2_obs`, Section 4.1) with isotonic `pool64` missing-score
   adviser (Supplementary Section S3) and Proposition S2 Bernstein probe.
 - Contract I / I-strict delayed certification (`delay_partial`, `delay_strict1`).
-- In-protocol query comparators (Table 1):
+- In-protocol query comparators (Table 2):
   - `LA-Query` (`la_query_0`, `la_query_25`, `la_query_50`, `la_query_75`, `la_query_100`)
   - `cbm_query` (guarded Bernoulli variance) and `cbm_lazy` (lazy Bernoulli variance)
   - `rand_hedge` (prediction-free random query ordering)
@@ -12,7 +12,7 @@ Implements:
   - `lazy_cap_fifo`, `prev_U_obs`, `prev_U_prior`, `prev_R_obs`, `prev_R_prior`
 - Sequential streaming execution and unpaid-label / future-cutoff / score-erasure
   causal audits (Supplementary Section S6).
-- 48-stream synthetic score-reversal stress test (Section 5.2, Supplementary Section S3).
+- 48-stream synthetic score-reversal stress test (Section 6.2, Sections S3 and S9).
 """
 
 from __future__ import annotations
@@ -1544,7 +1544,7 @@ def audit_certificate_causality(
 def reverse_scores(
     trace: Sequence[tuple[int, int, Sequence[tuple[tuple[int, int], int, float, bool]]]]
 ) -> list[tuple[int, int, list[tuple[tuple[int, int], int, float, bool]]]]:
-    """Reverse known certificate scores p -> 1 - p while keeping outcomes fixed (Section 5.2)."""
+    """Reverse known certificate scores p -> 1 - p while keeping outcomes fixed (Section 6.2)."""
     return [
         (h, B, [(i, s, 1.0 - p if known else p, known) for i, s, p, known in items])
         for h, B, items in trace

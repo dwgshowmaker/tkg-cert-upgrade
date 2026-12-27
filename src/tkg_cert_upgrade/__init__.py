@@ -66,9 +66,11 @@ from .upgrade import (
     nominate_preferred,
     overlay_trajectory,
     plan_upgrade_step,
+    play_spend_capped_stream,
     play_upgrade_stream,
     shadow_price,
     solve_swaps,
+    spend_capped_capacity,
     top_indices,
 )
 
@@ -115,6 +117,7 @@ __all__ = [
     "paired_contrast_metrics",
     "percentile_interval",
     "plan_upgrade_step",
+    "play_spend_capped_stream",
     "play_upgrade_stream",
     "reference_releases",
     "relevant_classes",
@@ -126,6 +129,7 @@ __all__ = [
     "simulate_s2",
     "single_release_depth",
     "solve_swaps",
+    "spend_capped_capacity",
     "top_indices",
     "validate_omission_plan",
 ]

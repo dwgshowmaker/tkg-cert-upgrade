@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-message: "If you use this software, please cite the associated paper."
-title: "Minimum Deployment Certificates and Safe Policy Upgrades for Temporal Knowledge Graphs under Verification Limits"
+message: "If you use this software, please cite version 1.1.0."
+title: "Minimum Verification Certificates and Safe Reranking for Neural Temporal Knowledge Graph Forecasting"
 type: software
 license: MIT
 authors:
@@ -9,5 +9,6 @@ authors:
     affiliation: "School of Future Technology, Northeastern University"
     email: "haoyuan_song@outlook.com"
 repository-code: "https://github.com/dwgshowmaker/tkg-cert-upgrade"
+url: "https://github.com/dwgshowmaker/tkg-cert-upgrade/releases/tag/v1.1.0"
 version: "1.1.0"
 date-released: "2026-12-27"

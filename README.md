@@ -1,6 +1,6 @@
-# Minimum Deployment Certificates and Safe Policy Upgrades for Temporal Knowledge Graphs under Verification Limits
+# Minimum Verification Certificates and Safe Reranking for Neural Temporal Knowledge Graph Forecasting
 
-This repository implements minimum deployment certificates, online preventive checks and prefix-safe policy upgrades for temporal knowledge graphs. It includes paired block-resampling tools and self-contained verification scripts.
+This repository implements minimum verification certificates, online preventive checks and prefix-safe reranking for neural temporal knowledge graph forecasts. It includes paired block-resampling tools and self-contained verification scripts.
 
 **v1.1.0** follows the revised manuscript numbering (Figures 1–5, Tables 1–6, Sections S1–S9 and Tables S1–S11). It adds the retrospective spend-capped diagnostic in Eq. (S2), verifies the Combo-2 and Lite-All combinations, and extends the Section 6.2 reversal benchmark to guarded variance. Supplementary Section S7 cites **v1.1.0** (commit [`f29d715a74`](https://github.com/dwgshowmaker/tkg-cert-upgrade/commit/f29d715a749ed216d66ec0e640882f4cae45eae1)) as reference [6].
 
@@ -113,11 +113,11 @@ Haoyuan Song · School of Future Technology, Northeastern University · [haoyuan
 Software version **1.1.0**, released **2026-12-27**. See [CITATION.cff](CITATION.cff) for the software citation.
 
 ```bibtex
-@article{song2026certificates,
-  title   = {Minimum Deployment Certificates and Safe Policy Upgrades for Temporal Knowledge Graphs under Verification Limits},
+@misc{song2026tkgcertupgrade,
+  title   = {Minimum Verification Certificates and Safe Reranking for Neural Temporal Knowledge Graph Forecasting},
   author  = {Haoyuan Song},
-  journal = {Knowledge-Based Systems},
+  version = {1.1.0},
   year    = {2026},
-  note    = {Under review}
+  url     = {https://github.com/dwgshowmaker/tkg-cert-upgrade/releases/tag/v1.1.0}
 }
 ```
